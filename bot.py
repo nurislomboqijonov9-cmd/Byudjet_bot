@@ -422,6 +422,10 @@ async def hisobot_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not await guard(update):
         return
     try:
+        await update.message.reply_text("⏳ Hisobot tayyorlanmoqda…")
+    except Exception:
+        pass
+    try:
         ml = db.mijozlar()
     except Exception as e:
         log.exception("hisobot mijozlar xato")
