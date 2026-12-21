@@ -445,40 +445,33 @@ async def hisobot_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             f"DATA_DIR: {db.DATA_DIR}\n"
             f"Fayl hajmi: {_sz}")
         return
-    jami_qarz = sum(m["qolgan_qarz"] for m in ml)
-    # Har mijozning arendadagi mahsulotlari — yonida ustun bo'lib ko'rinishi uchun
-    _seen = set()
-    for m in ml:
-        omap = {}
-        try:
-            for it in db.mijoz_ostatka(m.get("id")):
-                q = it.get("qolgan") or 0
-                if q:
-                    omap[it["nom"]] = q
-                    _seen.add(it["nom"])
-        except Exception:
-            pass
-        m["ostatka_map"] = omap
-    try:
-        mahsulotlar = [nom for nom in db.ombor_names("ijara") if nom in _seen]
-    except Exception:
-        mahsulotlar = []
-    for nom in _seen:
-        if nom not in mahsulotlar:
-            mahsulotlar.append(nom)
+    jami_qarz = sum((m.get("qolgan_qarz") or 0) for m in ml)
+    # Yengil hisobot: har mijoz uchun alohida ostatka so'rovlari olib tashlandi (tez va ishonchli).
     try:
         brovdan = db.umumiy_brovdan("ijara")
     except Exception:
         brovdan = None
     try:
         bio = excel.umumiy_excel(ml, sana=db.today_tk().isoformat(),
-                                 mahsulotlar=mahsulotlar, brovdan=brovdan)
+                                 mahsulotlar=[], brovdan=brovdan)
         await update.message.reply_document(
             document=InputFile(bio, filename="umumiy_hisobot.xlsx"),
             caption=f"📊 Umumiy hisobot · {len(ml)} ta mijoz · umumiy qarz {som(jami_qarz)} so'm")
     except Exception:
         log.exception("umumiy excel xatolik")
-        await update.message.reply_text("Excel yaratishda xatolik.")
+        # Matnli zaxira — Excel chiqmasa ham hisobot baribir keladi
+        try:
+            top = sorted(ml, key=lambda m: (m.get("qolgan_qarz") or 0), reverse=True)
+            lines = [f"📊 *Umumiy hisobot* · {len(ml)} ta mijoz",
+                     f"Umumiy qarz: {som(jami_qarz)} so'm", ""]
+            for m in top[:40]:
+                lines.append(f"• {m.get('mijoz','')} — {som(m.get('qolgan_qarz') or 0)} so'm")
+            if len(ml) > 40:
+                lines.append(f"…yana {len(ml) - 40} ta mijoz")
+            await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
+        except Exception:
+            log.exception("matnli hisobot ham xato")
+            await update.message.reply_text(f"📊 {len(ml)} ta mijoz · umumiy qarz {som(jami_qarz)} so'm")
 
 
 async def qarzdorlar_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):

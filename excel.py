@@ -288,7 +288,8 @@ def umumiy_excel(mlist, sana=None, mahsulotlar=None, brovdan=None):
     r += 1
 
     # --- Pastda: YAKUNIY — O'zimizniki + Brovdan (Alisher akadan olingan) alohida ---
-    jami_arend = sum(col_tot.values())
+    # Mahsulot ustunlari bo'lsa — ularning yig'indisi; bo'lmasa — har mijozning jami_qolgan yig'indisi
+    jami_arend = sum(col_tot.values()) if mahsulotlar else sum((m.get("jami_qolgan") or 0) for m in mlist)
     ja = jami_arend
     ja = int(ja) if ja == int(ja) else round(ja, 1)
     jb = sum(b["jami"] for b in (brovdan or []))
@@ -297,7 +298,7 @@ def umumiy_excel(mlist, sana=None, mahsulotlar=None, brovdan=None):
     c = ws.cell(row=r, column=1, value="YAKUNIY (hozir tashqarida):")
     c.font = Font(bold=True, size=12)
     r += 1
-    c = ws.cell(row=r, column=1, value=f"O'zimizniki: {ja}")
+    c = ws.cell(row=r, column=1, value=(f"O'zimizniki: {ja}" if mahsulotlar else f"Jami tashqarida: {ja} dona"))
     c.font = Font(bold=True, size=12, color="1F7A4D")
     r += 1
     if brovdan:
