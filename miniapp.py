@@ -266,6 +266,39 @@ def make_web_app(bot_token):
         except Exception:
             pass
 
+    # ---- Login brute-force himoyasi (IP+login bo'yicha, xotirada) ----
+    _login_fails = {}        # "ip|login" -> [muvaffaqiyatsiz urinish vaqtlari]
+    LOGIN_LIMIT = 5          # oynada ruxsat etilgan xato urinishlar
+    LOGIN_OYNA = 900         # 15 daqiqa
+
+    def _client_ip(request):
+        xff = request.headers.get("X-Forwarded-For", "")
+        if xff:
+            return xff.split(",")[0].strip()
+        return request.remote or "?"
+
+    def _login_bloklangan(kalit):
+        """Blok bo'lsa — qolgan soniyani qaytaradi, aks holda 0."""
+        import time as _t
+        now = _t.time()
+        urinish = [t for t in _login_fails.get(kalit, []) if now - t < LOGIN_OYNA]
+        _login_fails[kalit] = urinish
+        if len(urinish) >= LOGIN_LIMIT:
+            return max(1, int(LOGIN_OYNA - (now - urinish[0])))
+        return 0
+
+    def _login_fail_qayd(kalit):
+        import time as _t
+        _login_fails.setdefault(kalit, []).append(_t.time())
+        if len(_login_fails) > 5000:        # xotira cheklovi
+            now = _t.time()
+            for k in list(_login_fails):
+                qoldi = [t for t in _login_fails[k] if now - t < LOGIN_OYNA]
+                if qoldi:
+                    _login_fails[k] = qoldi
+                else:
+                    _login_fails.pop(k, None)
+
     async def index(request):
         # Ilova (PWA) eski faylni keshda ushlab qolmasin
         return web.FileResponse(INDEX, headers={
@@ -696,9 +729,19 @@ def make_web_app(bot_token):
     async def api_login(request):
         try:
             b = await request.json()
+            login = (b.get("login") or "").strip().lower()
+            kalit = _client_ip(request) + "|" + login
+            qolgan = _login_bloklangan(kalit)
+            if qolgan:
+                daq = max(1, qolgan // 60)
+                return web.json_response(
+                    {"ok": False, "xato": f"Juda ko'p urinish. ~{daq} daqiqadan keyin qayta urinib ko'ring."},
+                    status=429)
             uid = db.login_tekshir(b.get("login"), b.get("parol"))
             if not uid or not db.is_allowed(uid):
+                _login_fail_qayd(kalit)
                 return web.json_response({"ok": False, "xato": "Login yoki parol noto'g'ri"}, status=401)
+            _login_fails.pop(kalit, None)   # muvaffaqiyat — hisoblagich tozalanadi
             x = db.get_xodim(uid) or {}
             return web.json_response({"ok": True, "token": make_token(uid, bot_token),
                                       "ism": x.get("ism") or "", "rol": x.get("rol") or "xodim",
