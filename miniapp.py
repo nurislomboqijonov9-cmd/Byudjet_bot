@@ -287,7 +287,7 @@ def make_web_app(bot_token):
     async def api_dashboard(request):
         # PIN: avval bazadagi (TV'dan o'zgartiriladigan), bo'lmasa TV_KEY env
         kalit = db.get_sozlama("tv_pin") or os.environ.get("TV_KEY")
-        if kalit and request.query.get("k") != kalit:
+        if (not kalit) or request.query.get("k") != kalit:
             return web.json_response({"xato": "ruxsat yo'q"}, status=403)
         try:
             return web.json_response(db.dashboard_stats())
@@ -297,7 +297,7 @@ def make_web_app(bot_token):
     async def api_tv_gps(request):
         # Mashinalar jonli joylashuvi (GoGPS). TV PIN bilan himoyalangan.
         kalit = db.get_sozlama("tv_pin") or os.environ.get("TV_KEY")
-        if kalit and request.query.get("k") != kalit:
+        if (not kalit) or request.query.get("k") != kalit:
             return web.json_response({"xato": "ruxsat yo'q"}, status=403)
         try:
             data = await gogps_monitoring()
@@ -322,7 +322,7 @@ def make_web_app(bot_token):
     async def api_tv_gps_kun(request):
         # Bir mashinaning kunlik marshruti + to'xtashlari + statistikasi + hodisalari
         kalit = db.get_sozlama("tv_pin") or os.environ.get("TV_KEY")
-        if kalit and request.query.get("k") != kalit:
+        if (not kalit) or request.query.get("k") != kalit:
             return web.json_response({"xato": "ruxsat yo'q"}, status=403)
         try:
             vid = int(request.query.get("id"))

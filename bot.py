@@ -1857,6 +1857,28 @@ async def run():
 
     await app.initialize()
     await app.start()
+
+    # TV monitor himoyasi kafolati: PIN/kalit yo'q bo'lsa — hech qachon ochiq qolmasin.
+    # Avtomatik PIN yaratamiz va egaga Telegram orqali yuboramiz.
+    try:
+        if not (db.get_sozlama("tv_pin") or os.getenv("TV_KEY")):
+            import secrets as _sec
+            yangi_pin = str(_sec.randbelow(900000) + 100000)  # 6 xonali
+            db.set_sozlama("tv_pin", yangi_pin)
+            try:
+                await app.bot.send_message(
+                    db.OWNER_ID,
+                    f"🔐 TV monitor himoyasi yoqildi.\n\n"
+                    f"TV ekran uchun PIN: *{yangi_pin}*\n\n"
+                    "TV/monitorda sahifa ochilganda shu PINni bir marta kiriting. "
+                    "Keyin o'sha qurilmada eslab qoladi. O'zgartirish — TV ekranidagi ⚙️ tugma.",
+                    parse_mode="Markdown")
+            except Exception:
+                log.exception("TV PIN xabari yuborilmadi")
+            log.info("TV PIN avtomatik yaratildi va egaga yuborildi.")
+    except Exception:
+        log.exception("TV PIN kafolati xatolik")
+
     await site.start()
 
     url = webapp_url()
