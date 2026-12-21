@@ -577,6 +577,12 @@ def add_partiya(mijoz_id, mahsulot, miqdor, kunlik_narx, chiqgan_sana, zakaz_id=
     con.commit()
     pid = cur.lastrowid
     con.close()
+    # Eski sanali chiqish qo'shilgan bo'lsa ham — qaytarishlarni sana bo'yicha
+    # qayta taqsimlaymiz (hisob uzluksiz bo'lishi uchun)
+    try:
+        _fifo_qaytarish_tuzat(mijoz_id, mahsulot)
+    except Exception:
+        pass
     return pid, raqam
 
 
@@ -608,6 +614,13 @@ def update_partiya(partiya_id, mahsulot, miqdor, kunlik_narx, chiqgan_sana, manz
     )
     con.commit()
     con.close()
+    # Sana/son o'zgardi -> qaytarishlarni sana bo'yicha qayta taqsimlaymiz
+    try:
+        _p = get_partiya_by_id(partiya_id)
+        if _p:
+            _fifo_qaytarish_tuzat(_p["mijoz_id"], _p["mahsulot"])
+    except Exception:
+        pass
 
 
 def partiyalar_of(mijoz_id):
@@ -626,10 +639,19 @@ def zakazlar_of(mijoz_id):
 
 def delete_partiya(partiya_id):
     con = _con()
+    _row = con.execute("SELECT mijoz_id, mahsulot FROM partiyalar WHERE id=?", (partiya_id,)).fetchone()
+    _mid = _row["mijoz_id"] if _row else None
+    _mah = _row["mahsulot"] if _row else None
     con.execute("DELETE FROM qaytarishlar WHERE partiya_id = ?", (partiya_id,))
     con.execute("DELETE FROM partiyalar WHERE id = ?", (partiya_id,))
     con.commit()
     con.close()
+    # Partiya o'chdi -> qolgan partiyalar uchun qaytarishlarni qayta taqsimlaymiz
+    if _mid and _mah:
+        try:
+            _fifo_qaytarish_tuzat(_mid, _mah)
+        except Exception:
+            pass
     # Mahsulot o'chdi -> ombordagi 'ijarada' sonini qayta hisoblaymiz (omborga qaytadi)
     try:
         ombor_recalc()
@@ -2345,6 +2367,12 @@ def add_partiya(mijoz_id, mahsulot, miqdor, kunlik_narx, chiqgan_sana, zakaz_id=
     con.commit()
     pid = cur.lastrowid
     con.close()
+    # Eski sanali chiqish qo'shilgan bo'lsa ham — qaytarishlarni sana bo'yicha
+    # qayta taqsimlaymiz (hisob uzluksiz bo'lishi uchun)
+    try:
+        _fifo_qaytarish_tuzat(mijoz_id, mahsulot)
+    except Exception:
+        pass
     return pid, raqam
 
 
@@ -2376,6 +2404,13 @@ def update_partiya(partiya_id, mahsulot, miqdor, kunlik_narx, chiqgan_sana, manz
     )
     con.commit()
     con.close()
+    # Sana/son o'zgardi -> qaytarishlarni sana bo'yicha qayta taqsimlaymiz
+    try:
+        _p = get_partiya_by_id(partiya_id)
+        if _p:
+            _fifo_qaytarish_tuzat(_p["mijoz_id"], _p["mahsulot"])
+    except Exception:
+        pass
 
 
 def partiyalar_of(mijoz_id):
@@ -2394,10 +2429,19 @@ def zakazlar_of(mijoz_id):
 
 def delete_partiya(partiya_id):
     con = _con()
+    _row = con.execute("SELECT mijoz_id, mahsulot FROM partiyalar WHERE id=?", (partiya_id,)).fetchone()
+    _mid = _row["mijoz_id"] if _row else None
+    _mah = _row["mahsulot"] if _row else None
     con.execute("DELETE FROM qaytarishlar WHERE partiya_id = ?", (partiya_id,))
     con.execute("DELETE FROM partiyalar WHERE id = ?", (partiya_id,))
     con.commit()
     con.close()
+    # Partiya o'chdi -> qolgan partiyalar uchun qaytarishlarni qayta taqsimlaymiz
+    if _mid and _mah:
+        try:
+            _fifo_qaytarish_tuzat(_mid, _mah)
+        except Exception:
+            pass
     # Mahsulot o'chdi -> ombordagi 'ijarada' sonini qayta hisoblaymiz (omborga qaytadi)
     try:
         ombor_recalc()
@@ -4442,6 +4486,74 @@ def partiya_hisob(p, today=None, kesim=False):
         "kesim_sana": (p.get("kesim_sana") if isinstance(p, dict) else None),
         "qaytarishlar": sorted(qayt_out, key=lambda x: x["qaytgan_sana"]),
     }
+
+
+def _fifo_qaytarish_tuzat(mijoz_id, mahsulot):
+    """Mahsulotning BARCHA qaytarishlarini partiyalarga CHIQGAN SANA bo'yicha FIFO
+    qayta biriktiradi (har qaytarishning sanasi va umumiy miqdor saqlanadi; kerak
+    bo'lsa bitta qaytarish bir necha partiyaga bo'linadi).
+
+    Nega kerak: ilgari qaytarish kiritilgan paytdagi partiyaga bog'lanib qolardi.
+    Keyin ESKI sana bilan yangi chiqish qo'shilsa, eski partiyadagi "ortiqcha
+    qaytarish" yangisiga o'tmasdi. Endi hisob uzluksiz: eski sanali chiqish o'ziga
+    tegishli qaytarishni oladi, undagi kunlar o'sha chiqish sanasidan sanaladi."""
+    if not mahsulot:
+        return
+    con = _con()
+    try:
+        lots = [dict(r) for r in con.execute(
+            "SELECT id, miqdor, chiqgan_sana FROM partiyalar "
+            "WHERE mijoz_id=? AND lower(mahsulot)=lower(?) "
+            "ORDER BY substr(chiqgan_sana,1,10), id",
+            (mijoz_id, mahsulot)).fetchall()]
+        if not lots:
+            return
+        pids = [l["id"] for l in lots]
+        qs = ",".join("?" * len(pids))
+        rrows = [dict(r) for r in con.execute(
+            "SELECT id, partiya_id, miqdor, qaytgan_sana FROM qaytarishlar "
+            "WHERE partiya_id IN (%s)" % qs, pids).fetchall()]
+        if not rrows:
+            return
+        events = sorted(((str(r["qaytgan_sana"])[:10], float(r["miqdor"] or 0)) for r in rrows),
+                        key=lambda e: e[0])                       # sana bo'yicha
+        remaining = [float(l["miqdor"] or 0) for l in lots]       # har lotning bo'sh sig'imi
+        yangi = []                                                # (partiya_id, miqdor, sana)
+        for sana, qty in events:
+            q = qty
+            for i in range(len(lots)):
+                if q <= 1e-9:
+                    break
+                if remaining[i] <= 1e-9:
+                    continue
+                take = q if q < remaining[i] else remaining[i]
+                yangi.append((lots[i]["id"], take, sana))
+                remaining[i] -= take
+                q -= take
+            if q > 1e-9:                                           # sig'imdan ortiq — oxirgi lotga (minus)
+                yangi.append((lots[-1]["id"], q, sana))
+        eski_k = sorted((r["partiya_id"], round(float(r["miqdor"] or 0), 3), str(r["qaytgan_sana"])[:10])
+                        for r in rrows)
+        yangi_k = sorted((pid, round(q, 3), s) for pid, q, s in yangi)
+        if eski_k == yangi_k:                                      # o'zgarmagan — yozmaymiz
+            return
+        con.execute("DELETE FROM qaytarishlar WHERE partiya_id IN (%s)" % qs, pids)
+        con.executemany("INSERT INTO qaytarishlar (partiya_id, miqdor, qaytgan_sana) VALUES (?,?,?)", yangi)
+        con.commit()
+    finally:
+        con.close()
+
+
+def _return_product(rid):
+    """Qaytarish id'si bo'yicha (mijoz_id, mahsulot) — FIFO qayta taqsimlash uchun."""
+    con = _con()
+    try:
+        r = con.execute(
+            "SELECT p.mijoz_id AS mid, p.mahsulot AS mah FROM qaytarishlar q "
+            "JOIN partiyalar p ON p.id=q.partiya_id WHERE q.id=?", (rid,)).fetchone()
+    finally:
+        con.close()
+    return (r["mid"], r["mah"]) if r else (None, None)
 
 
 def _kesim_where(mijoz_id, mahsulot=None, partiya_id=None):

@@ -1284,6 +1284,10 @@ def make_web_app(bot_token):
             if miqdor > qolgan:
                 miqdor = qolgan
             db.add_return(pid, miqdor, sana)
+            try:
+                db._fifo_qaytarish_tuzat(p.get("mijoz_id"), p.get("mahsulot"))
+            except Exception:
+                pass
             _audit(uid, "qaytarish", f"{p.get('mahsulot','')} · {miqdor}", p.get("mijoz_id"))
             return web.json_response({"ok": True})
         except Exception as e:
@@ -1314,6 +1318,12 @@ def make_web_app(bot_token):
                 pid = None
         sana = b.get("sana") or None
         db.qaytarish_yangila(rid, miqdor=miq, partiya_id=pid, sana=sana)
+        try:
+            _mid, _mah = db._return_product(rid)
+            if _mah:
+                db._fifo_qaytarish_tuzat(_mid, _mah)
+        except Exception:
+            pass
         _audit(uid, "o'zgartirish", f"qaytarish #{rid} tahrir")
         return web.json_response({"ok": True})
 
@@ -1323,7 +1333,14 @@ def make_web_app(bot_token):
             return err
         try:
             b = await request.json()
-            db.delete_return(int(b.get("return_id")))
+            _rid = int(b.get("return_id"))
+            _mid, _mah = db._return_product(_rid)   # o'chirishdan oldin mahsulotni aniqlaymiz
+            db.delete_return(_rid)
+            try:
+                if _mah:
+                    db._fifo_qaytarish_tuzat(_mid, _mah)
+            except Exception:
+                pass
             _audit(uid, "o'chirish", "qaytarish o'chirildi")
             return web.json_response({"ok": True})
         except Exception:

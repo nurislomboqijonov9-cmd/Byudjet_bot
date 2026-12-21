@@ -147,6 +147,10 @@ def apply(mijoz_id, t):
             if _oz_ret > 0:
                 _k = db.ombor_koeff(p["mahsulot"], _yozilgan_birlik(t, qty))
                 db.ombor_apply_by_name(p["mahsulot"], "ret", _oz_ret * _k, bolim=_bolim)
+            try:
+                db._fifo_qaytarish_tuzat(mijoz_id, p["mahsulot"])
+            except Exception:
+                pass
             h2 = db.partiya_hisob(p)
             d = db.mijoz_detail(mijoz_id)
             return {
@@ -254,6 +258,10 @@ def apply(mijoz_id, t):
             taqsim.append({"partiya_raqam": p0["partiya_raqam"], "qty": remaining})
             remaining = 0
 
+        try:
+            db._fifo_qaytarish_tuzat(mijoz_id, target[0][0]["mahsulot"])
+        except Exception:
+            pass
         d = db.mijoz_detail(mijoz_id)
         prodname = target[0][0]["mahsulot"]
         _oz_jami = sum(_oz_ulush(_p, _x["qty"]) for _p, _h in order

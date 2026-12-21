@@ -136,6 +136,8 @@ def mijoz_excel(d, dan=None, gacha=None, **_kw):
     # Qaytarishlar — har bir qaytarish uchun: necha dona, necha kun ishladi,
     # kunlik narx va shu qaytarishning summasi (o'zimiz hisoblamasligimiz uchun)
     rets = [(p, rr) for p in d.get("partiyalar", []) for rr in p.get("qaytarishlar", [])]
+    # Sana bo'yicha tartiblaymiz (avval partiya tartibida aralash chiqardi)
+    rets.sort(key=lambda pr: (str(pr[1].get("qaytgan_sana") or ""), pr[0].get("partiya_raqam") or 0))
     if rets:
         title("QAYTARISHLAR (qaytarilgan tovarlar hisobi)", r, span=9); r += 1
         heads2 = ["Partiya", "Mahsulot", "Soni", "Chiqgan sana", "Qaytgan sana",
