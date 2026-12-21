@@ -446,14 +446,31 @@ async def hisobot_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             f"Fayl hajmi: {_sz}")
         return
     jami_qarz = sum((m.get("qolgan_qarz") or 0) for m in ml)
-    # Yengil hisobot: har mijoz uchun alohida ostatka so'rovlari olib tashlandi (tez va ishonchli).
+    # Tovar ustunlari — BITTA so'rovda (har mijoz uchun alohida emas): yengil va ishonchli
+    _seen = set()
+    try:
+        _omap_all = db.hammasi_ostatka_map("ijara")
+    except Exception:
+        log.exception("ostatka map xato")
+        _omap_all = {}
+    for m in ml:
+        omap = _omap_all.get(m.get("id"), {})
+        m["ostatka_map"] = omap
+        _seen.update(omap.keys())
+    try:
+        mahsulotlar = [nom for nom in db.ombor_names("ijara") if nom in _seen]
+    except Exception:
+        mahsulotlar = []
+    for nom in _seen:
+        if nom not in mahsulotlar:
+            mahsulotlar.append(nom)
     try:
         brovdan = db.umumiy_brovdan("ijara")
     except Exception:
         brovdan = None
     try:
         bio = excel.umumiy_excel(ml, sana=db.today_tk().isoformat(),
-                                 mahsulotlar=[], brovdan=brovdan)
+                                 mahsulotlar=mahsulotlar, brovdan=brovdan)
         await update.message.reply_document(
             document=InputFile(bio, filename="umumiy_hisobot.xlsx"),
             caption=f"📊 Umumiy hisobot · {len(ml)} ta mijoz · umumiy qarz {som(jami_qarz)} so'm")

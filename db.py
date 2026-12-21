@@ -4986,6 +4986,28 @@ def mijoz_ostatka(mid):
     return [{"nom": k, "qolgan": v} for k, v in agg.items() if v > 0]
 
 
+def hammasi_ostatka_map(bolim="ijara"):
+    """Hamma mijozning bizniki (brovdan ayirilgan) qoldig'i — BITTA so'rovda.
+    Qaytaradi: {mijoz_id: {mahsulot: qoldiq}}. Hisobot ustunlari uchun yengil variant."""
+    con = _con()
+    rows = con.execute(
+        "SELECT p.mijoz_id AS mid, p.mahsulot AS nom, "
+        "  p.miqdor "
+        "  - COALESCE((SELECT SUM(q.miqdor) FROM qaytarishlar q WHERE q.partiya_id=p.id),0) "
+        "  - COALESCE(p.brov_miqdor,0) AS real "
+        "FROM partiyalar p JOIN mijozlar m ON m.id=p.mijoz_id "
+        "WHERE COALESCE(m.bolim,'ijara')=?", (bolim,)).fetchall()
+    con.close()
+    out = {}
+    for r in rows:
+        real = r["real"] or 0
+        if real > 0:
+            d = out.setdefault(r["mid"], {})
+            nom = r["nom"] or "?"
+            d[nom] = d.get(nom, 0) + real
+    return out
+
+
 def mijoz_brovdan(mid):
     """Mijozdagi brovga (brak) berilganlar: {kim: jami}."""
     from collections import defaultdict
