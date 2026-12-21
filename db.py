@@ -20,8 +20,9 @@ DB_PATH = DATA_DIR / "arenda.db"
 # Birinchi admin (ega) — bazada bo'lsa ham, bo'lmasa ham DOIM admin, o'chib ketmaydi.
 OWNER_ID = int(os.getenv("OWNER_ID", "7589459697"))
 
-# Vaqtinchalik: aniq Telegram ID bo'yicha qo'shilgan adminlar. Keyin olib tashlanadi.
-EXTRA_ADMINS = {7589459697}
+# Qo'shimcha adminlar — muhit o'zgaruvchisidan: EXTRA_ADMINS="111,222" (vergul bilan Telegram ID).
+# Ega (OWNER_ID) doim ro'yxatda. Kodda qattiq ID yo'q.
+EXTRA_ADMINS = {OWNER_ID} | {int(x) for x in os.getenv("EXTRA_ADMINS", "").replace(" ", "").split(",") if x.isdigit()}
 
 
 def now_tk():
@@ -1786,8 +1787,9 @@ DB_PATH = DATA_DIR / "arenda.db"
 # Birinchi admin (ega) — bazada bo'lsa ham, bo'lmasa ham DOIM admin, o'chib ketmaydi.
 OWNER_ID = int(os.getenv("OWNER_ID", "7589459697"))
 
-# Vaqtinchalik: aniq Telegram ID bo'yicha qo'shilgan adminlar. Keyin olib tashlanadi.
-EXTRA_ADMINS = {7589459697}
+# Qo'shimcha adminlar — muhit o'zgaruvchisidan: EXTRA_ADMINS="111,222" (vergul bilan Telegram ID).
+# Ega (OWNER_ID) doim ro'yxatda. Kodda qattiq ID yo'q.
+EXTRA_ADMINS = {OWNER_ID} | {int(x) for x in os.getenv("EXTRA_ADMINS", "").replace(" ", "").split(",") if x.isdigit()}
 
 
 def now_tk():
