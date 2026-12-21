@@ -3543,8 +3543,35 @@ def set_tolov_turi(mijoz_id, turi):
 
 # ---------- Ilova uchun login/parol ----------
 def _parol_hash(parol, tuz="temirchi"):
+    """Yangi parollar uchun — PBKDF2-HMAC-SHA256, har parolga tasodifiy tuz.
+    Format: pbkdf2$<iteratsiya>$<tuz_hex>$<hash_hex>."""
+    import hashlib, os as _os
+    tuz_b = _os.urandom(16)
+    it = 200000
+    dk = hashlib.pbkdf2_hmac("sha256", (parol or "").encode(), tuz_b, it)
+    return "pbkdf2$%d$%s$%s" % (it, tuz_b.hex(), dk.hex())
+
+
+def _parol_eski_sha(parol, tuz="temirchi"):
+    """Eski format (orqaga moslik uchun saqlanadi)."""
     import hashlib
     return hashlib.sha256((tuz + "|" + (parol or "")).encode()).hexdigest()
+
+
+def _parol_tekshir(parol, saqlangan):
+    """Saqlangan hash (yangi PBKDF2 yoki eski sha256) parolga mos kelsa True."""
+    import hmac as _h, hashlib
+    if not saqlangan:
+        return False
+    if saqlangan.startswith("pbkdf2$"):
+        try:
+            _, it, tuz_hex, hash_hex = saqlangan.split("$", 3)
+            dk = hashlib.pbkdf2_hmac("sha256", (parol or "").encode(),
+                                     bytes.fromhex(tuz_hex), int(it))
+            return _h.compare_digest(dk.hex(), hash_hex)
+        except Exception:
+            return False
+    return _h.compare_digest(saqlangan, _parol_eski_sha(parol))
 
 
 def set_parol(uid, login, parol):
@@ -3582,11 +3609,21 @@ def login_tekshir(login, parol):
         return None
     con = _con()
     r = con.execute("SELECT id, parol_hash FROM xodimlar WHERE LOWER(login)=?", (login,)).fetchone()
-    con.close()
     if not r or not r["parol_hash"]:
+        con.close()
         return None
-    import hmac as _h
-    return r["id"] if _h.compare_digest(r["parol_hash"], _parol_hash(parol)) else None
+    if not _parol_tekshir(parol, r["parol_hash"]):
+        con.close()
+        return None
+    # Eski sha256 hashni jimgina yangi PBKDF2 formatga ko'chiramiz (lazy migratsiya)
+    if not r["parol_hash"].startswith("pbkdf2$"):
+        try:
+            con.execute("UPDATE xodimlar SET parol_hash=? WHERE id=?", (_parol_hash(parol), r["id"]))
+            con.commit()
+        except Exception:
+            pass
+    con.close()
+    return r["id"]
 
 
 def loginli_xodimlar():
