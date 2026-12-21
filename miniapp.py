@@ -636,7 +636,7 @@ def make_web_app(bot_token):
         return web.json_response({"vazifalar": db.vazifalar(request.query.get("holat") or None)})
 
     async def api_vazifa_qosh(request):
-        uid, err = check(request)
+        uid, err = check_yoz(request)
         if err:
             return err
         try:
@@ -684,7 +684,7 @@ def make_web_app(bot_token):
         return web.json_response({"haydovchilar": db.haydovchilar()})
 
     async def api_vazifa_ochir(request):
-        uid, err = check(request)
+        uid, err = check_yoz(request)
         if err:
             return err
         try:
@@ -1114,7 +1114,7 @@ def make_web_app(bot_token):
         return web.json_response({"ok": True})
 
     async def api_mijoz_loc(request):
-        uid, err = check(request)
+        uid, err = check_yoz(request)
         if err:
             return err
         try:
@@ -1201,7 +1201,7 @@ def make_web_app(bot_token):
             return web.json_response({"ok": False, "xabar": f"Xato: {type(e).__name__}"})
 
     async def api_yetkazma_sana(request):
-        uid, err = check(request)
+        uid, err = check_yoz(request)
         if err:
             return err
         try:
