@@ -1102,7 +1102,7 @@ def make_web_app(bot_token):
             return web.json_response({"ok": False, "xabar": f"Ovoz xato: {type(e).__name__}: {str(e)[:180]}"})
 
     async def api_ochirish(request):
-        uid, err = check(request)
+        uid, err = check_yoz(request)
         if err:
             return err
         body = await request.json()
@@ -1124,7 +1124,7 @@ def make_web_app(bot_token):
             return web.json_response({"ok": False, "xato": f"Xato: {type(e).__name__}"})
 
     async def api_adres(request):
-        uid, err = check(request)
+        uid, err = check_yoz(request)
         if err:
             return err
         body = await request.json()
@@ -1318,7 +1318,7 @@ def make_web_app(bot_token):
             return web.json_response({"ok": False, "xabar": f"Xato: {type(e).__name__}"})
 
     async def api_qoshimcha_del(request):
-        uid, err = check(request)
+        uid, err = check_yoz(request)
         if err:
             return err
         try:
@@ -1417,7 +1417,7 @@ def make_web_app(bot_token):
         return web.json_response({"brovlar": db.brov_list()})
 
     async def api_brov_add(request):
-        uid, err = check(request)
+        uid, err = check_yoz(request)
         if err:
             return err
         try:
@@ -1448,7 +1448,7 @@ def make_web_app(bot_token):
             return web.json_response({"ok": False, "xato": f"Xato: {type(e).__name__}"})
 
     async def api_brov_ret(request):
-        uid, err = check(request)
+        uid, err = check_yoz(request)
         if err:
             return err
         try:
@@ -1458,7 +1458,7 @@ def make_web_app(bot_token):
             return web.json_response({"ok": False, "xato": f"Xato: {type(e).__name__}"})
 
     async def api_brov_del(request):
-        uid, err = check(request)
+        uid, err = check_yoz(request)
         if err:
             return err
         try:
