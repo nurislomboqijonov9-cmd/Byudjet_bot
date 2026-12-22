@@ -4489,14 +4489,13 @@ def partiya_hisob(p, today=None, kesim=False):
 
 
 def _fifo_qaytarish_tuzat(mijoz_id, mahsulot):
-    """Mahsulotning BARCHA qaytarishlarini partiyalarga CHIQGAN SANA bo'yicha FIFO
-    qayta biriktiradi (har qaytarishning sanasi va umumiy miqdor saqlanadi; kerak
-    bo'lsa bitta qaytarish bir necha partiyaga bo'linadi).
+    """Har qaytarish O'Z partiyasida qoladi; faqat partiya SIG'IMIDAN ortib ketgan
+    (over-return) qism boshqa partiyalarga chiqgan sana bo'yicha o'tadi.
 
-    Nega kerak: ilgari qaytarish kiritilgan paytdagi partiyaga bog'lanib qolardi.
-    Keyin ESKI sana bilan yangi chiqish qo'shilsa, eski partiyadagi "ortiqcha
-    qaytarish" yangisiga o'tmasdi. Endi hisob uzluksiz: eski sanali chiqish o'ziga
-    tegishli qaytarishni oladi, undagi kunlar o'sha chiqish sanasidan sanaladi."""
+    Nega: ilgari (dastlabki versiyada) hamma qaytarish eng eski partiyaga surib
+    yuborilardi — natijada noyabr partiyasini qaytarsang, oktabrniki ham qaytib
+    qolardi. Endi oddiy qaytarish o'z joyida turadi; faqat partiyaga sig'maydigan
+    ortiqcha qism (masalan eski sanali yangi chiqish qo'shilgach) oqib o'tadi."""
     if not mahsulot:
         return
     con = _con()
@@ -4515,26 +4514,52 @@ def _fifo_qaytarish_tuzat(mijoz_id, mahsulot):
             "WHERE partiya_id IN (%s)" % qs, pids).fetchall()]
         if not rrows:
             return
-        events = sorted(((str(r["qaytgan_sana"])[:10], float(r["miqdor"] or 0)) for r in rrows),
-                        key=lambda e: e[0])                       # sana bo'yicha
-        remaining = [float(l["miqdor"] or 0) for l in lots]       # har lotning bo'sh sig'imi
-        yangi = []                                                # (partiya_id, miqdor, sana)
-        for sana, qty in events:
-            q = qty
-            for i in range(len(lots)):
-                if q <= 1e-9:
-                    break
-                if remaining[i] <= 1e-9:
+        cap = {l["id"]: float(l["miqdor"] or 0) for l in lots}
+        used = {l["id"]: 0.0 for l in lots}
+        yangi = []            # (partiya_id, miqdor, sana) — joyida qolganlar
+        overflow = []         # (sana, miqdor) — sig'imdan ortib oqib o'tadiganlar
+
+        # 1) Har qaytarish avval O'Z partiyasida qoladi (sig'imgacha), ortig'i overflow
+        by_lot = {}
+        for r in rrows:
+            by_lot.setdefault(r["partiya_id"], []).append(r)
+        for pid, rs in by_lot.items():
+            rs.sort(key=lambda r: str(r["qaytgan_sana"])[:10])
+            c = cap.get(pid, 0.0)
+            for r in rs:
+                q = float(r["miqdor"] or 0)
+                sana = str(r["qaytgan_sana"])[:10]
+                room = c - used.get(pid, 0.0)
+                if room <= 1e-9:
+                    overflow.append((sana, q))
                     continue
-                take = q if q < remaining[i] else remaining[i]
-                yangi.append((lots[i]["id"], take, sana))
-                remaining[i] -= take
-                q -= take
-            if q > 1e-9:                                           # sig'imdan ortiq — oxirgi lotga (minus)
-                yangi.append((lots[-1]["id"], q, sana))
+                take = q if q <= room else room
+                yangi.append((pid, take, sana))
+                used[pid] = used.get(pid, 0.0) + take
+                if q - take > 1e-9:
+                    overflow.append((sana, q - take))
+
+        # 2) Overflow'ni boshqa partiyalarga chiqgan sana bo'yicha (FIFO) taqsimlaymiz
+        overflow.sort(key=lambda e: e[0])
+        for sana, q in overflow:
+            left = q
+            for l in lots:
+                if left <= 1e-9:
+                    break
+                room = cap.get(l["id"], 0.0) - used.get(l["id"], 0.0)
+                if room <= 1e-9:
+                    continue
+                take = left if left <= room else room
+                yangi.append((l["id"], take, sana))
+                used[l["id"]] = used.get(l["id"], 0.0) + take
+                left -= take
+            if left > 1e-9:            # hamma sig'im to'ldi — oxirgi lotga (minus/ortiqcha)
+                yangi.append((lots[-1]["id"], left, sana))
+                used[lots[-1]["id"]] = used.get(lots[-1]["id"], 0.0) + left
+
         eski_k = sorted((r["partiya_id"], round(float(r["miqdor"] or 0), 3), str(r["qaytgan_sana"])[:10])
                         for r in rrows)
-        yangi_k = sorted((pid, round(q, 3), s) for pid, q, s in yangi)
+        yangi_k = sorted((pid, round(qq, 3), s) for pid, qq, s in yangi)
         if eski_k == yangi_k:                                      # o'zgarmagan — yozmaymiz
             return
         con.execute("DELETE FROM qaytarishlar WHERE partiya_id IN (%s)" % qs, pids)
