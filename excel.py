@@ -91,7 +91,10 @@ def mijoz_excel(d, dan=None, gacha=None, **_kw):
         c.border = BORDER
         c.alignment = Alignment(horizontal="center")
     r += 1
-    for p in d.get("partiyalar", []):
+    # Chiqishlar — chiqgan sana bo'yicha tartiblangan (avval partiya raqami bo'yicha edi)
+    _parts = sorted(d.get("partiyalar", []),
+                    key=lambda p: (str(p.get("chiqgan_sana") or "")[:10], p.get("partiya_raqam") or 0))
+    for p in _parts:
         # Kun: hali qolgani bo'lsa — bugungacha; to'liq qaytgan bo'lsa —
         # ishlagan kuni (eng oxirgi qaytarishgacha), 0 bo'lib qolmasin.
         _q = p.get("qaytarishlar") or []
