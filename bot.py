@@ -1536,6 +1536,46 @@ async def _daily_backup(app):
         log.exception("avtomatik zahira xatolik")
 
 
+# ============ HAFTALIK OSTATKA ESLATMASI (Payshanba 16:00) ============
+OSTATKA_KUN  = int(os.getenv("OSTATKA_KUN", "3"))    # 0=Dushanba ... 3=Payshanba ... 6=Yakshanba
+OSTATKA_SOAT = int(os.getenv("OSTATKA_SOAT", "16"))  # shu soatdan keyin (Toshkent)
+OSTATKA_MATN = ("📦 *OSTATKA OLISH VAQTI KELDI*\n\n"
+                "Bugun — payshanba. Iltimos, ombordagi qolgan tovarlarni (ostatka) sanab chiqing.")
+
+
+async def _haftalik_ostatka(app):
+    """Har hafta Payshanba (OSTATKA_KUN) soat OSTATKA_SOAT dan keyin BIR MARTA:
+    'ostatka ol' eslatmasi yuboradi. OSTATKA_CHAT_ID berilsa — faqat o'sha chatga,
+    aks holda barcha xodimlarga (+ egaga)."""
+    now = db.now_tk()
+    if now.weekday() != OSTATKA_KUN or now.hour < OSTATKA_SOAT:
+        return
+    yil, hafta = now.isocalendar()[:2]
+    belgi = f"{yil}-{hafta:02d}"
+    if db.get_sozlama("ostatka_oxirgi_hafta") == belgi:
+        return  # bu hafta allaqachon yuborilgan
+    db.set_sozlama("ostatka_oxirgi_hafta", belgi)
+    matn = OSTATKA_MATN
+    maxsus = os.getenv("OSTATKA_CHAT_ID", "").strip()
+    if maxsus.lstrip("-").isdigit():
+        oluvchilar = [int(maxsus)]
+    else:
+        oluvchilar = set(db.xodim_ids() or [])
+        oluvchilar.add(db.OWNER_ID)
+    for uid in oluvchilar:
+        try:
+            await app.bot.send_message(chat_id=uid, text=matn, parse_mode="Markdown")
+        except Exception:
+            log.exception("ostatka eslatmasi yuborishda xatolik")
+
+
+async def ostatka_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Sinov / qo'lda: 'ostatka ol' eslatmasini SHU chatga darhol yuboradi."""
+    if not await admin_guard(update):
+        return
+    await update.message.reply_text(OSTATKA_MATN, parse_mode="Markdown")
+
+
 async def zahira_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not await admin_guard(update):
         return
@@ -1739,6 +1779,7 @@ async def reminder_loop(app):
                 db.mark_eslatma_sent(r["id"])
             await _daily_report(app)
             await _daily_backup(app)
+            await _haftalik_ostatka(app)
         except Exception:
             log.exception("eslatma tekshiruvi xatolik")
         await asyncio.sleep(60)
@@ -1825,6 +1866,7 @@ async def run():
     app.add_handler(CommandHandler("nom", nom_cmd))
     app.add_handler(CommandHandler("ombor_hisobla", ombor_hisobla_cmd))
     app.add_handler(CommandHandler("parol", parol_cmd))
+    app.add_handler(CommandHandler("ostatka", ostatka_cmd))
     app.add_handler(CommandHandler("zahira", zahira_cmd))
     app.add_handler(CommandHandler("tiklash", tiklash_cmd))
     app.add_handler(CommandHandler("bekor", bekor_cmd))
