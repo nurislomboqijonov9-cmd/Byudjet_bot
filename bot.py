@@ -1570,8 +1570,9 @@ async def _haftalik_ostatka(app):
 
 
 async def ostatka_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    """Sinov / qo'lda: 'ostatka ol' eslatmasini SHU chatga darhol yuboradi."""
-    if not await admin_guard(update):
+    """Sinov / qo'lda: 'ostatka ol' eslatmasini SHU chatga darhol yuboradi.
+    Har qanday ruxsatli foydalanuvchi ko'ra oladi (faqat o'ziga javob qaytaradi)."""
+    if not await guard(update):
         return
     await update.message.reply_text(OSTATKA_MATN, parse_mode="Markdown")
 
