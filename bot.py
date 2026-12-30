@@ -1570,11 +1570,24 @@ async def _haftalik_ostatka(app):
 
 
 async def ostatka_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    """Sinov / qo'lda: 'ostatka ol' eslatmasini SHU chatga darhol yuboradi.
-    Har qanday ruxsatli foydalanuvchi ko'ra oladi (faqat o'ziga javob qaytaradi)."""
+    """Qo'lda: 'ostatka ol' eslatmasini HOZIR barcha xodimlarga (+ egaga) yuboradi.
+    OSTATKA_CHAT_ID berilgan bo'lsa — faqat o'sha chatga."""
     if not await guard(update):
         return
-    await update.message.reply_text(OSTATKA_MATN, parse_mode="Markdown")
+    maxsus = os.getenv("OSTATKA_CHAT_ID", "").strip()
+    if maxsus.lstrip("-").isdigit():
+        oluvchilar = [int(maxsus)]
+    else:
+        oluvchilar = set(db.xodim_ids() or [])
+        oluvchilar.add(db.OWNER_ID)
+    yuborildi = 0
+    for uid in oluvchilar:
+        try:
+            await ctx.application.bot.send_message(chat_id=uid, text=OSTATKA_MATN, parse_mode="Markdown")
+            yuborildi += 1
+        except Exception:
+            log.exception("ostatka (qo'lda) yuborishda xatolik")
+    await update.message.reply_text(f"✅ Ostatka eslatmasi {yuborildi} kishiga yuborildi.")
 
 
 async def zahira_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
