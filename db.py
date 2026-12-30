@@ -566,6 +566,17 @@ def add_partiya(mijoz_id, mahsulot, miqdor, kunlik_narx, chiqgan_sana, zakaz_id=
     if not brov_kim:
         brov_miqdor = None
     con = _con()
+    # Bo'sh joy/registr farqi bilan shu nom allaqachon bo'lsa — o'sha mavjud yozuvga birlashtiramiz
+    # (masalan "Balka 3m" -> mavjud "Balka 3 m"). Qavslar farqi saqlanadi.
+    try:
+        _k = "".join((mahsulot or "").lower().split())
+        if _k:
+            for _r in con.execute("SELECT mahsulot, COUNT(*) c FROM partiyalar GROUP BY mahsulot ORDER BY c DESC").fetchall():
+                if "".join((_r["mahsulot"] or "").lower().split()) == _k:
+                    mahsulot = _r["mahsulot"]
+                    break
+    except Exception:
+        pass
     if zakaz_id is None:
         zakaz_id = find_or_create_zakaz(mijoz_id, mahsulot, con)
     cur = con.execute(
@@ -2356,6 +2367,17 @@ def add_partiya(mijoz_id, mahsulot, miqdor, kunlik_narx, chiqgan_sana, zakaz_id=
     if not brov_kim:
         brov_miqdor = None
     con = _con()
+    # Bo'sh joy/registr farqi bilan shu nom allaqachon bo'lsa — o'sha mavjud yozuvga birlashtiramiz
+    # (masalan "Balka 3m" -> mavjud "Balka 3 m"). Qavslar farqi saqlanadi.
+    try:
+        _k = "".join((mahsulot or "").lower().split())
+        if _k:
+            for _r in con.execute("SELECT mahsulot, COUNT(*) c FROM partiyalar GROUP BY mahsulot ORDER BY c DESC").fetchall():
+                if "".join((_r["mahsulot"] or "").lower().split()) == _k:
+                    mahsulot = _r["mahsulot"]
+                    break
+    except Exception:
+        pass
     if zakaz_id is None:
         zakaz_id = find_or_create_zakaz(mijoz_id, mahsulot, con)
     cur = con.execute(

@@ -1935,6 +1935,22 @@ async def run():
     except Exception:
         log.exception("TV PIN kafolati xatolik")
 
+    # Bir martalik: "Balka 3m" va "Balka 3 m" ni bitta "Balka 3 m" ga birlashtirish
+    try:
+        if db.get_sozlama("mig_balka_3m") != "1":
+            r = db.rename_mahsulot("Balka 3m", "Balka 3 m")
+            db.set_sozlama("mig_balka_3m", "1")
+            log.info("Balka birlashtirildi: %s", r)
+            try:
+                await app.bot.send_message(
+                    db.OWNER_ID,
+                    f"✅ «Balka 3m» va «Balka 3 m» bitta «Balka 3 m» ga birlashtirildi "
+                    f"({r.get('partiya', 0)} ta chiqish, {r.get('zakaz', 0)} ta buyurtma).")
+            except Exception:
+                pass
+    except Exception:
+        log.exception("Balka birlashtirish xatolik")
+
     await site.start()
 
     url = webapp_url()
