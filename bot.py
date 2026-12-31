@@ -1995,6 +1995,38 @@ async def run():
     except Exception:
         log.exception("Balka birlashtirish xatolik")
 
+    # Bir martalik: ombor jami sonlarini kiritish (egadan olingan aniq hisob, 2026-12-31)
+    try:
+        if db.get_sozlama("mig_ombor_truba_v1") != "1":
+            _jami = [
+                ("48/2 truba", 791), ("48/4 truba", 211), ("32 truba", 304),
+                ("25 truba", 532), ("57 truba", 296), ("60 truba", 200),
+                ("20lik truba", 575),
+            ]
+            _yangi, _yangilangan = [], []
+            for _nom, _son in _jami:
+                try:
+                    _pid = db.ombor_by_name(_nom)
+                    if _pid:
+                        db.ombor_set_total(_pid, _son)
+                        _yangilangan.append(f"{_nom}={_son}")
+                    else:
+                        db.ombor_add(_nom, _son)
+                        _yangi.append(f"{_nom}={_son}")
+                except Exception:
+                    log.exception("ombor kiritish: %s", _nom)
+            db.set_sozlama("mig_ombor_truba_v1", "1")
+            try:
+                await app.bot.send_message(
+                    db.OWNER_ID,
+                    "✅ Ombor jami sonlari kiritildi (jami 2909 ta).\n"
+                    f"🆕 Yangi: {', '.join(_yangi) or '—'}\n"
+                    f"♻️ Yangilangan: {', '.join(_yangilangan) or '—'}")
+            except Exception:
+                pass
+    except Exception:
+        log.exception("ombor truba migratsiya xatolik")
+
     await site.start()
 
     url = webapp_url()
