@@ -2025,6 +2025,28 @@ async def run():
     except Exception:
         log.exception("ombor truba migratsiya xatolik")
 
+    # Bir martalik: 57 (uzunlik aralash) tuzatish + 60 ni stenka bo'yicha 2 ga bo'lish
+    try:
+        if db.get_sozlama("mig_ombor_truba_v3") != "1":
+            db.ombor_meta_set("57 truba", total_m=3142, donasi=296)       # 91x12 + 205x10
+            db.ombor_meta_set("60 truba 3mm", total_m=1092, donasi=91)    # 91x12
+            db.ombor_meta_set("60 truba 2.8mm", total_m=1308, donasi=109) # 109x12
+            _eski = db.ombor_by_name("60 truba")   # eski birlashgan 60 truba (bo'lsa) o'chadi
+            if _eski:
+                db.ombor_delete(_eski)
+            db.set_sozlama("mig_ombor_truba_v3", "1")
+            try:
+                await app.bot.send_message(
+                    db.OWNER_ID,
+                    "✅ Tuzatildi:\n"
+                    "• 57 truba → 3142 m (296 ta)\n"
+                    "• 60 truba 3mm → 1092 m (91 ta)\n"
+                    "• 60 truba 2.8mm → 1308 m (109 ta)")
+            except Exception:
+                pass
+    except Exception:
+        log.exception("ombor truba v3 migratsiya xatolik")
+
     await site.start()
 
     url = webapp_url()
