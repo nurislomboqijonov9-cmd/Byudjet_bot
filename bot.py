@@ -1612,7 +1612,10 @@ async def ostatka_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             return
         lines = [f"📦 *OSTATKA — {kun}*", "_(shu kun oxirida omborda qolgani)_", ""]
         for d in data:
-            lines.append(f"• {d['nom']} — *{_son_fmt(d['omborda'])}*")
+            if d.get("donasi"):
+                lines.append(f"• {d['nom']} — *{_son_fmt(d['omborda'])} m* ({_son_fmt(d['donasi'])} ta)")
+            else:
+                lines.append(f"• {d['nom']} — *{_son_fmt(d['omborda'])}*")
         matn = "\n".join(lines)
         # Telegram xabari uzun bo'lsa — bo'lib yuboramiz
         for i in range(0, len(matn), 3900):
@@ -1995,33 +1998,28 @@ async def run():
     except Exception:
         log.exception("Balka birlashtirish xatolik")
 
-    # Bir martalik: ombor jami sonlarini kiritish (egadan olingan aniq hisob, 2026-12-31)
+    # Bir martalik: trubalarni METRda omborga kiritish + truba (dona) soni (2026-12-31)
     try:
-        if db.get_sozlama("mig_ombor_truba_v1") != "1":
-            _jami = [
-                ("48/2 truba", 791), ("48/4 truba", 211), ("32 truba", 304),
-                ("25 truba", 532), ("57 truba", 296), ("60 truba", 200),
-                ("20lik truba", 575),
+        if db.get_sozlama("mig_ombor_truba_v2") != "1":
+            # (nom, metr, truba_soni)
+            _trubalar = [
+                ("48/2 truba", 8730, 791), ("48/4 truba", 2460, 211),
+                ("32 truba", 3648, 304), ("25 truba", 4256, 532),
+                ("57 truba", 3552, 296), ("60 truba", 2400, 200),
+                ("20lik truba", 6834, 575),
             ]
-            _yangi, _yangilangan = [], []
-            for _nom, _son in _jami:
+            _hisobot = []
+            for _nom, _metr, _dona in _trubalar:
                 try:
-                    _pid = db.ombor_by_name(_nom)
-                    if _pid:
-                        db.ombor_set_total(_pid, _son)
-                        _yangilangan.append(f"{_nom}={_son}")
-                    else:
-                        db.ombor_add(_nom, _son)
-                        _yangi.append(f"{_nom}={_son}")
+                    db.ombor_meta_set(_nom, total_m=_metr, donasi=_dona)
+                    _hisobot.append(f"{_nom}: {_metr} m ({_dona} ta)")
                 except Exception:
-                    log.exception("ombor kiritish: %s", _nom)
-            db.set_sozlama("mig_ombor_truba_v1", "1")
+                    log.exception("ombor truba kiritish: %s", _nom)
+            db.set_sozlama("mig_ombor_truba_v2", "1")
             try:
                 await app.bot.send_message(
                     db.OWNER_ID,
-                    "✅ Ombor jami sonlari kiritildi (jami 2909 ta).\n"
-                    f"🆕 Yangi: {', '.join(_yangi) or '—'}\n"
-                    f"♻️ Yangilangan: {', '.join(_yangilangan) or '—'}")
+                    "✅ Trubalar metrda kiritildi (jami 31 880 m / 2909 ta):\n" + "\n".join(_hisobot))
             except Exception:
                 pass
     except Exception:

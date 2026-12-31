@@ -1475,14 +1475,14 @@ window.yopHisobot=async function(id){
   window.renderOmborCards=function(q){
     q=(q||'').toLowerCase().trim();
     const list=(window._omb||[]).filter(x=>!q||(x.name||'').toLowerCase().includes(q));
-    document.getElementById('ombcards').innerHTML=list.map(x=>{const z=x.omborda<=0;
+    document.getElementById('ombcards').innerHTML=list.map(x=>{const z=x.omborda<=0;const u=(x.donasi>0)?' m':'';const dn=(x.donasi>0)?' · '+som(x.donasi)+' ta':'';
       return `<div class="omb-card">
         <div class="omb-top"><span class="omb-nm">${esc(x.name)}</span>
-          <span class="omb-jami">Jami ${som(x.total)}</span>
+          <span class="omb-jami">Jami ${som(x.total)}${u}${dn}</span>
           <button class="omb-edit" onclick="tgl('oa${x.id}')">✏️</button></div>
         <div class="omb-grid">
-          <div class="omb-col"><div class="v omb-a">${som(x.out)}</div><div class="k">Arendada</div></div>
-          <div class="omb-col"><div class="v ${z?'omb-z':'omb-o'}">${som(x.omborda)}</div><div class="k">Omborda</div></div></div>
+          <div class="omb-col"><div class="v omb-a">${som(x.out)}${u}</div><div class="k">Arendada</div></div>
+          <div class="omb-col"><div class="v ${z?'omb-z':'omb-o'}">${som(x.omborda)}${u}</div><div class="k">Omborda</div></div></div>
         <div class="omb-acts" id="oa${x.id}" style="display:none">
           <input class="omb-in" id="ot${x.id}" inputmode="numeric" placeholder="Soni (yangi mol / sindi)">
           <button class="omb-btn" onclick="omborMove('${x.id}','add')">➕ Yangi mol keldi</button>

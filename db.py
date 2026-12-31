@@ -4202,6 +4202,11 @@ def init_db():
             con.execute(f"ALTER TABLE {tbl} ADD COLUMN bolim TEXT NOT NULL DEFAULT 'ijara'")
         except Exception:
             pass
+    # Metrda o'lchanadigan materiallar uchun truba (dona) soni — ko'rsatish uchun
+    try:
+        con.execute("ALTER TABLE ombor_mahsulot ADD COLUMN donasi REAL NOT NULL DEFAULT 0")
+    except Exception:
+        pass
     # Eski yozuvlarning hammasi — ijara ombori
     con.execute("UPDATE ombor_mahsulot SET bolim='ijara' WHERE bolim IS NULL OR bolim=''")
     con.execute("UPDATE ombor_tarix   SET bolim='ijara' WHERE bolim IS NULL OR bolim=''")
@@ -4237,11 +4242,37 @@ def ombor_list(bolim="ijara"):
     bolim = _bl(bolim)
     con = _con()
     rows = con.execute(
-        "SELECT id, name, total, out_qty FROM ombor_mahsulot WHERE bolim=? ORDER BY sort_order, name",
+        "SELECT id, name, total, out_qty, donasi FROM ombor_mahsulot WHERE bolim=? ORDER BY sort_order, name",
         (bolim,)).fetchall()
     con.close()
     return [{"id": r["id"], "name": r["name"], "total": r["total"], "out": r["out_qty"],
-             "omborda": r["total"] - r["out_qty"]} for r in rows]
+             "omborda": r["total"] - r["out_qty"], "donasi": r["donasi"] or 0} for r in rows]
+
+
+def ombor_meta_set(nom, total_m=None, donasi=None, bolim="ijara"):
+    """Material jami (metr) va truba (dona) sonini o'rnatadi. Material bo'lmasa — qo'shadi.
+    Mavjud bo'lsa — total/donasini yangilaydi (out_qty total dan oshmaydi)."""
+    bolim = _bl(bolim)
+    pid = ombor_by_name(nom, bolim)
+    con = _con()
+    if pid is None:
+        n = con.execute("SELECT COALESCE(MAX(sort_order),0)+1 FROM ombor_mahsulot").fetchone()[0]
+        pid = _ombor_slug(nom) + "-" + str(int(now_tk().timestamp()))
+        con.execute(
+            "INSERT INTO ombor_mahsulot (id, name, total, out_qty, sort_order, bolim, donasi) VALUES (?,?,?,0,?,?,?)",
+            (pid, nom, int(total_m or 0), n, bolim, float(donasi or 0)))
+        act = "yangi"
+    else:
+        if total_m is not None:
+            r = con.execute("SELECT out_qty FROM ombor_mahsulot WHERE id=?", (pid,)).fetchone()
+            oq = min(r["out_qty"], int(total_m))
+            con.execute("UPDATE ombor_mahsulot SET total=?, out_qty=? WHERE id=?", (int(total_m), oq, pid))
+        if donasi is not None:
+            con.execute("UPDATE ombor_mahsulot SET donasi=? WHERE id=?", (float(donasi), pid))
+        act = "yangilandi"
+    con.commit()
+    con.close()
+    return act
 
 
 def ombor_by_name(nom, bolim="ijara"):
@@ -6165,7 +6196,7 @@ def ostatka_sana(sana):
     kun = str(sana)[:10]
     con = _con()
     mats = con.execute(
-        "SELECT name, total FROM ombor_mahsulot WHERE total > 0 ORDER BY sort_order, name").fetchall()
+        "SELECT name, total, donasi FROM ombor_mahsulot WHERE total > 0 ORDER BY sort_order, name").fetchall()
     parts = con.execute("SELECT id, mahsulot, miqdor, chiqgan_sana FROM partiyalar").fetchall()
     rets = con.execute("SELECT partiya_id, miqdor, qaytgan_sana FROM qaytarishlar").fetchall()
     con.close()
@@ -6188,5 +6219,6 @@ def ostatka_sana(sana):
         if arend < 0:
             arend = 0
         out.append({"nom": m["name"], "jami": m["total"] or 0,
-                    "arendada": arend, "omborda": (m["total"] or 0) - arend})
+                    "arendada": arend, "omborda": (m["total"] or 0) - arend,
+                    "donasi": (m["donasi"] or 0) if "donasi" in m.keys() else 0})
     return out
