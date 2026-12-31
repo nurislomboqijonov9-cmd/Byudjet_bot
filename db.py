@@ -6157,3 +6157,36 @@ def mijoz_nusxa(mijoz_id):
         raise
     con.close()
     return yangi
+
+
+def ostatka_sana(sana):
+    """Berilgan sana (YYYY-MM-DD) OXIRIDA omborda qolgan son — har bir material uchun.
+    omborda = jami(egalik) - arendada(o'sha sanagacha chiqib, hali qaytmagan)."""
+    kun = str(sana)[:10]
+    con = _con()
+    mats = con.execute(
+        "SELECT name, total FROM ombor_mahsulot WHERE total > 0 ORDER BY sort_order, name").fetchall()
+    parts = con.execute("SELECT id, mahsulot, miqdor, chiqgan_sana FROM partiyalar").fetchall()
+    rets = con.execute("SELECT partiya_id, miqdor, qaytgan_sana FROM qaytarishlar").fetchall()
+    con.close()
+    pkey, issued = {}, {}
+    for p in parts:
+        k = _ombor_norm(p["mahsulot"])
+        pkey[p["id"]] = k
+        if p["chiqgan_sana"] and str(p["chiqgan_sana"])[:10] <= kun:
+            issued[k] = issued.get(k, 0) + (p["miqdor"] or 0)
+    returned = {}
+    for r in rets:
+        if r["qaytgan_sana"] and str(r["qaytgan_sana"])[:10] <= kun:
+            k = pkey.get(r["partiya_id"])
+            if k is not None:
+                returned[k] = returned.get(k, 0) + (r["miqdor"] or 0)
+    out = []
+    for m in mats:
+        k = _ombor_norm(m["name"])
+        arend = (issued.get(k, 0) or 0) - (returned.get(k, 0) or 0)
+        if arend < 0:
+            arend = 0
+        out.append({"nom": m["name"], "jami": m["total"] or 0,
+                    "arendada": arend, "omborda": (m["total"] or 0) - arend})
+    return out

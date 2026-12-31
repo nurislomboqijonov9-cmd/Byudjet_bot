@@ -1543,6 +1543,29 @@ OSTATKA_MATN = ("📦 *OSTATKA OLISH VAQTI KELDI*\n\n"
                 "Bugun — payshanba. Iltimos, ombordagi qolgan tovarlarni (ostatka) sanab chiqing.")
 
 
+def _sana_parse(s):
+    """Turli formatdagi sanani 'YYYY-MM-DD' ga keltiradi. Topolmasa None."""
+    import datetime as _dt
+    s = (s or "").strip()
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%d.%m.%y", "%Y.%m.%d", "%d-%m-%Y", "%d/%m/%Y", "%Y/%m/%d"):
+        try:
+            return _dt.datetime.strptime(s, fmt).strftime("%Y-%m-%d")
+        except Exception:
+            pass
+    return None
+
+
+def _son_fmt(x):
+    """Sonni chiroyli ko'rsatadi (butun bo'lsa kasrsiz, minglik bo'sh joy bilan)."""
+    try:
+        x = float(x)
+    except Exception:
+        return str(x)
+    if x == int(x):
+        return f"{int(x):,}".replace(",", " ")
+    return f"{x:,.1f}".replace(",", " ")
+
+
 async def _haftalik_ostatka(app):
     """Har hafta Payshanba (OSTATKA_KUN) soat OSTATKA_SOAT dan keyin BIR MARTA:
     'ostatka ol' eslatmasi yuboradi. OSTATKA_CHAT_ID berilsa — faqat o'sha chatga,
@@ -1570,9 +1593,30 @@ async def _haftalik_ostatka(app):
 
 
 async def ostatka_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    """Qo'lda: 'ostatka ol' eslatmasini HOZIR barcha xodimlarga (+ egaga) yuboradi.
-    OSTATKA_CHAT_ID berilgan bo'lsa — faqat o'sha chatga."""
+    """Sana bilan: /ostatka 2026-12-25 -> o'sha kun OXIRIDA omborda qolgani (material bo'yicha).
+    Sanasiz: 'ostatka ol' eslatmasini barcha xodimlarga yuboradi."""
     if not await guard(update):
+        return
+    arg = " ".join(ctx.args or "").strip()
+    if arg:
+        kun = _sana_parse(arg)
+        if not kun:
+            await update.message.reply_text(
+                "Sana formati noto'g'ri.\nMasalan: `/ostatka 2026-12-25` yoki `/ostatka 25.12.2026`",
+                parse_mode="Markdown")
+            return
+        data = db.ostatka_sana(kun)
+        if not data:
+            await update.message.reply_text(
+                f"{kun} — ombor ma'lumoti topilmadi (ombor ro'yxati bo'sh bo'lishi mumkin).")
+            return
+        lines = [f"📦 *OSTATKA — {kun}*", "_(shu kun oxirida omborda qolgani)_", ""]
+        for d in data:
+            lines.append(f"• {d['nom']} — *{_son_fmt(d['omborda'])}*")
+        matn = "\n".join(lines)
+        # Telegram xabari uzun bo'lsa — bo'lib yuboramiz
+        for i in range(0, len(matn), 3900):
+            await update.message.reply_text(matn[i:i + 3900], parse_mode="Markdown")
         return
     maxsus = os.getenv("OSTATKA_CHAT_ID", "").strip()
     if maxsus.lstrip("-").isdigit():
